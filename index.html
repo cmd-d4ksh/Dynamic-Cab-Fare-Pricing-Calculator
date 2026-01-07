@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dynamic Cab Fare Calculator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body class="bg-root">
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="logo-dot"></div>
+      <span class="logo-text">Dynamic Cab Fare Calculator</span>
+    </header>
+
+    <main class="card">
+      <section class="card-header">
+        <h1>Dynamic Cab Fare Calculator</h1>
+        <p>Estimate your cab fare using a tuned Random Forest model.</p>
+      </section>
+
+      <form method="POST" class="form-grid">
+        <!-- Left column -->
+        <div class="form-column">
+          <div class="field">
+            <div class="field-header">
+              <span>Number of Riders</span>
+              <span class="range-hint">1 – 100</span>
+            </div>
+            <div class="slider-input-group">
+              <input type="range" name="number_of_riders_slider" min="1" max="100" value="{{ form.number_of_riders }}" 
+                     class="slider" oninput="syncSlider(this, 'number_of_riders')" />
+              <input type="number" name="number_of_riders" id="number_of_riders" min="1" max="100" value="{{ form.number_of_riders }}" required 
+                     class="num-input" oninput="syncInput(this, 'number_of_riders_slider')" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <span>Number of Drivers</span>
+              <span class="range-hint">1 – 100</span>
+            </div>
+            <div class="slider-input-group">
+              <input type="range" name="number_of_drivers_slider" min="1" max="100" value="{{ form.number_of_drivers }}" 
+                     class="slider" oninput="syncSlider(this, 'number_of_drivers')" />
+              <input type="number" name="number_of_drivers" id="number_of_drivers" min="1" max="100" value="{{ form.number_of_drivers }}" required 
+                     class="num-input" oninput="syncInput(this, 'number_of_drivers_slider')" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <span>Number of Past Rides</span>
+              <span class="range-hint">0 – 100</span>
+            </div>
+            <div class="slider-input-group">
+              <input type="range" name="number_of_past_rides_slider" min="0" max="100" value="{{ form.number_of_past_rides }}" 
+                     class="slider" oninput="syncSlider(this, 'number_of_past_rides')" />
+              <input type="number" name="number_of_past_rides" id="number_of_past_rides" min="0" max="100" value="{{ form.number_of_past_rides }}" required 
+                     class="num-input" oninput="syncInput(this, 'number_of_past_rides_slider')" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <span>Average Rating</span>
+              <span class="range-hint">1.0 – 5.0</span>
+            </div>
+            <div class="slider-input-group">
+              <input type="range" name="average_ratings_slider" min="1" max="5" step="0.1" value="{{ form.average_ratings }}" 
+                     class="slider" oninput="syncSlider(this, 'average_ratings')" />
+              <input type="number" name="average_ratings" id="average_ratings" step="0.1" min="1" max="5" value="{{ form.average_ratings }}" required 
+                     class="num-input" oninput="syncInput(this, 'average_ratings_slider')" />
+            </div>
+            <div class="rating-stars" id="rating-stars">
+              <span class="star filled">★</span><span class="star filled">★</span><span class="star filled">★</span><span class="star filled">★</span><span class="star">★</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <span>Expected Ride Duration</span>
+              <span class="range-hint">5 – 120 min</span>
+            </div>
+            <div class="slider-input-group">
+              <input type="range" name="expected_ride_duration_slider" min="5" max="120" value="{{ form.expected_ride_duration }}" 
+                     class="slider" oninput="syncSlider(this, 'expected_ride_duration')" />
+              <input type="number" name="expected_ride_duration" id="expected_ride_duration" min="5" max="120" value="{{ form.expected_ride_duration }}" required 
+                     class="num-input" oninput="syncInput(this, 'expected_ride_duration_slider')" />
+              <span class="unit-label">min</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right column -->
+        <div class="form-column">
+          <div class="field">
+            <div class="field-header">
+              <span>Location Category</span>
+            </div>
+            <div class="select-card-group">
+              <label class="select-card">
+                <input type="radio" name="location_category" value="Rural" {{ 'checked' if form.location_category == 'Rural' else '' }} required />
+                <div class="select-card-content">
+                  <span class="select-icon">🌾</span>
+                  <span class="select-label">Rural</span>
+                  <span class="select-desc">Low demand areas</span>
+                </div>
+              </label>
+              <label class="select-card">
+                <input type="radio" name="location_category" value="Suburban" {{ 'checked' if form.location_category == 'Suburban' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">🏘️</span>
+                  <span class="select-label">Suburban</span>
+                  <span class="select-desc">Medium demand</span>
+                </div>
+              </label>
+              <label class="select-card">
+                <input type="radio" name="location_category" value="Urban" {{ 'checked' if form.location_category == 'Urban' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">🏙️</span>
+                  <span class="select-label">Urban</span>
+                  <span class="select-desc">High demand areas</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <span>Customer Loyalty Status</span>
+            </div>
+            <div class="select-card-group">
+              <label class="select-card">
+                <input type="radio" name="customer_loyalty_status" value="Regular" {{ 'checked' if form.customer_loyalty_status == 'Regular' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">👤</span>
+                  <span class="select-label">Regular</span>
+                </div>
+              </label>
+              <label class="select-card">
+                <input type="radio" name="customer_loyalty_status" value="Silver" {{ 'checked' if form.customer_loyalty_status == 'Silver' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">🥈</span>
+                  <span class="select-label">Silver</span>
+                </div>
+              </label>
+              <label class="select-card">
+                <input type="radio" name="customer_loyalty_status" value="Gold" {{ 'checked' if form.customer_loyalty_status == 'Gold' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">🥇</span>
+                  <span class="select-label">Gold</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <span>Time of Booking</span>
+            </div>
+            <div class="select-card-group four-col">
+              <label class="select-card">
+                <input type="radio" name="time_of_booking" value="Morning" {{ 'checked' if form.time_of_booking == 'Morning' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">🌅</span>
+                  <span class="select-label">Morning</span>
+                  <span class="select-desc">6AM–12PM</span>
+                </div>
+              </label>
+              <label class="select-card">
+                <input type="radio" name="time_of_booking" value="Afternoon" {{ 'checked' if form.time_of_booking == 'Afternoon' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">☀️</span>
+                  <span class="select-label">Afternoon</span>
+                  <span class="select-desc">12PM–5PM</span>
+                </div>
+              </label>
+              <label class="select-card">
+                <input type="radio" name="time_of_booking" value="Evening" {{ 'checked' if form.time_of_booking == 'Evening' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">🌆</span>
+                  <span class="select-label">Evening</span>
+                  <span class="select-desc">5PM–9PM</span>
+                </div>
+              </label>
+              <label class="select-card">
+                <input type="radio" name="time_of_booking" value="Night" {{ 'checked' if form.time_of_booking == 'Night' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">🌙</span>
+                  <span class="select-label">Night</span>
+                  <span class="select-desc">9PM–6AM</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <span>Vehicle Type</span>
+            </div>
+            <div class="select-card-group two-col">
+              <label class="select-card">
+                <input type="radio" name="vehicle_type" value="Economy" {{ 'checked' if form.vehicle_type == 'Economy' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">🚗</span>
+                  <span class="select-label">Economy</span>
+                  <span class="select-desc">Affordable rides</span>
+                </div>
+              </label>
+              <label class="select-card">
+                <input type="radio" name="vehicle_type" value="Premium" {{ 'checked' if form.vehicle_type == 'Premium' else '' }} />
+                <div class="select-card-content">
+                  <span class="select-icon">🚘</span>
+                  <span class="select-label">Premium</span>
+                  <span class="select-desc">Luxury experience</span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-footer">
+          <button type="submit" class="primary-btn">
+            <span class="btn-icon">⚡</span>
+            <span>Predict Price</span>
+          </button>
+        </div>
+      </form>
+
+      <section class="result-area">
+        {% if prediction is not none %}
+          <div class="result-chip success">
+            <div class="result-icon">💰</div>
+            <div class="result-content">
+              <span class="result-label">Estimated Ride Price</span>
+              <span class="result-value">₹ {{ prediction }}</span>
+            </div>
+          </div>
+        {% else %}
+          <div class="result-placeholder">
+            <span class="placeholder-icon">🎯</span>
+            <p class="muted">
+              Adjust the parameters above and tap <strong>Predict Price</strong> to see the estimated cost.
+            </p>
+          </div>
+        {% endif %}
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Powered by Random Forest · Pinnacle ML</span>
+    </footer>
+  </div>
+
+  <script>
+    // Sync slider to input
+    function syncSlider(slider, inputId) {
+      document.getElementById(inputId).value = slider.value;
+      if (inputId === 'average_ratings') updateStars(slider.value);
+    }
+
+    // Sync input to slider
+    function syncInput(input, sliderName) {
+      const slider = document.querySelector(`[name="${sliderName}"]`);
+      if (slider) slider.value = input.value;
+      if (input.id === 'average_ratings') updateStars(input.value);
+    }
+
+    // Update star display
+    function updateStars(rating) {
+      const starsContainer = document.getElementById('rating-stars');
+      const fullStars = Math.floor(rating);
+      const partial = rating - fullStars;
+      let html = '';
+      for (let i = 1; i <= 5; i++) {
+        if (i <= fullStars) {
+          html += '<span class="star filled">★</span>';
+        } else if (i === fullStars + 1 && partial >= 0.5) {
+          html += '<span class="star half">★</span>';
+        } else {
+          html += '<span class="star">★</span>';
+        }
+      }
+      starsContainer.innerHTML = html;
+    }
+
+    // Initialize stars on load
+    document.addEventListener('DOMContentLoaded', function() {
+      updateStars(document.getElementById('average_ratings').value);
+    });
+  </script>
+</body>
+</html>
